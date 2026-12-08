@@ -1,5 +1,4 @@
 #include <aoc/io.h>
-#include <pthread.h>
 
 #include <array>
 #include <cmath>
@@ -13,10 +12,10 @@
 using namespace std;
 using Graph = unordered_map<int, unordered_set<int>>;
 
-Graph createGraph(const vector<string>& lines) {
+Graph createGraph(const vector<string> &lines) {
   Graph graph;
 
-  for (const auto& line : lines) {
+  for (const auto &line : lines) {
     auto sepPos{line.find('-')};
     int from{stoi(line.substr(0, sepPos))};
     vector<int> to{aoc::getListInt(line.substr(sepPos + 1), ",")};
@@ -30,8 +29,8 @@ Graph createGraph(const vector<string>& lines) {
   return graph;
 }
 
-array<int, 4> getStart(const Graph& graph) {
-  auto corners = graph | views::filter([](const auto& pair) {
+array<int, 4> getStart(const Graph &graph) {
+  auto corners = graph | views::filter([](const auto &pair) {
                    return pair.second.size() < 3;
                  });
 
@@ -48,8 +47,10 @@ array<int, 4> getStart(const Graph& graph) {
     visited.insert(pos);
 
     for (const int nbr : graph.at(pos)) {
-      if (visited.contains(nbr)) continue;
-      if (graph.at(nbr).size() > 3) continue;
+      if (visited.contains(nbr))
+        continue;
+      if (graph.at(nbr).size() > 3)
+        continue;
 
       // it is an edge or corner
       pos = nbr;
@@ -76,7 +77,7 @@ array<int, 4> getStart(const Graph& graph) {
 }
 
 // bfs internal (four-connected) nodes
-unordered_set<int> bfs(const Graph& graph, int start) {
+unordered_set<int> bfs(const Graph &graph, int start) {
   const auto area{graph.size()};
   const int sideLen{static_cast<int>(sqrt(area))};
 
@@ -89,7 +90,8 @@ unordered_set<int> bfs(const Graph& graph, int start) {
     for (const int nbr : neighbours) {
       visited.insert(nbr);
       for (const int n : graph.at(nbr)) {
-        if (visited.contains(n) || graph.at(n).size() < 4) continue;
+        if (visited.contains(n) || graph.at(n).size() < 4)
+          continue;
         nextNeighbours.insert(n);
       }
     }
@@ -100,16 +102,17 @@ unordered_set<int> bfs(const Graph& graph, int start) {
   return neighbours;
 }
 
-int getMiddle(const unordered_set<int>& c1, const unordered_set<int>& c2,
-              const unordered_set<int>& c3, const unordered_set<int>& c4) {
+int getMiddle(const unordered_set<int> &c1, const unordered_set<int> &c2,
+              const unordered_set<int> &c3, const unordered_set<int> &c4) {
   for (const int c : c1) {
-    if (c2.contains(c) && c3.contains(c) && c4.contains(c)) return c;
+    if (c2.contains(c) && c3.contains(c) && c4.contains(c))
+      return c;
   }
 
   throw runtime_error("Candidates contain no overlaps");
 }
 
-int main(int argc, char* argv[]) {
+int main(int argc, char *argv[]) {
   ifstream inf;
   aoc::getInput(argc, argv, inf);
   vector<string> lines{aoc::readLines(inf)};

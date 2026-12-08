@@ -1,5 +1,4 @@
 #include <aoc/io.h>
-#include <pthread.h>
 
 #include <algorithm>
 #include <array>
@@ -27,10 +26,10 @@ const unordered_map<int, const array<int, 2>> kCoords{
 //     {3, {12, 20}},
 // };
 
-Graph createGraph(const vector<string> &lines) {
+Graph createGraph(const vector<string>& lines) {
   Graph graph;
 
-  for (const auto &line : lines) {
+  for (const auto& line : lines) {
     auto sepPos{line.find('-')};
     int from{stoi(line.substr(0, sepPos))};
     vector<int> to{aoc::getListInt(line.substr(sepPos + 1), ",")};
@@ -44,8 +43,8 @@ Graph createGraph(const vector<string> &lines) {
   return graph;
 }
 
-vector<int> knownNeighbours(const Graph &graph,
-                            const unordered_map<int, array<int, 2>> &coords,
+vector<int> knownNeighbours(const Graph& graph,
+                            const unordered_map<int, array<int, 2>>& coords,
                             int node) {
   vector<int> known;
   for (const int nbr : graph.at(node)) {
@@ -58,7 +57,7 @@ vector<int> knownNeighbours(const Graph &graph,
 }
 
 // distance to node
-array<int, 2> bfs(const Graph &graph, int start, int end) {
+array<int, 2> bfs(const Graph& graph, int start, int end) {
   unordered_map<int, array<int, 2>> coords;
   unordered_set<int> neighbours;
   coords[start] = {0, 0};
@@ -71,8 +70,7 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
     } else if (coords.size() == 2) {
       int total{0};
       for (const auto n : graph.at(nbr)) {
-        if (coords.contains(n))
-          continue;
+        if (coords.contains(n)) continue;
 
         total += knownNeighbours(graph, coords, n).size();
       }
@@ -85,15 +83,14 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
     } else {
       vector<int> knownNbrs;
       for (const auto n : graph.at(nbr)) {
-        if (coords.contains(n))
-          continue;
+        if (coords.contains(n)) continue;
 
         auto newNbrs{knownNeighbours(graph, coords, n)};
         knownNbrs.insert(knownNbrs.end(), newNbrs.begin(), newNbrs.end());
       }
 
       if (knownNbrs.size() == 2) {
-        if (ranges::any_of(coords, [](const auto &kv) {
+        if (ranges::any_of(coords, [](const auto& kv) {
               return kv.second == array<int, 2>({1, 0});
             })) {
           coords[nbr] = {-1, 0};
@@ -103,7 +100,7 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
       } else {
         // only one known nbr which we are perpendicular to
         auto perp{coords.at(knownNbrs[0])};
-        for (int &x : perp) {
+        for (int& x : perp) {
           x = x ? 0 : -1;
         }
         coords[nbr] = perp;
@@ -114,10 +111,9 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
   while (coords.size()) {
     unordered_set<int> nextNeighbours;
 
-    for (const auto &nbr : neighbours) {
+    for (const auto& nbr : neighbours) {
       for (const int n : graph.at(nbr)) {
-        if (coords.contains(n) || neighbours.contains(n))
-          continue;
+        if (coords.contains(n) || neighbours.contains(n)) continue;
 
         auto knownNbrs{knownNeighbours(graph, coords, n)};
 
@@ -125,7 +121,7 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
           // corner
           auto knownNodeCoords{coords.at(knownNbrs[0])};
           // add the sign so (1, 0) becomes (2, 0) or (0, -2) becomes (0, -3)
-          for (auto &x : knownNodeCoords) {
+          for (auto& x : knownNodeCoords) {
             x += (x > 0) - (x < 0);
           }
 
@@ -140,8 +136,7 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
           coords[n] = newCoord;
         }
 
-        if (n == end)
-          return coords[n];
+        if (n == end) return coords[n];
 
         nextNeighbours.insert(n);
       }
@@ -153,8 +148,8 @@ array<int, 2> bfs(const Graph &graph, int start, int end) {
   return {0, 0};
 }
 
-vector<array<int, 2>> getCandidates(const array<int, 2> &coords,
-                                    const array<int, 2> &distance) {
+vector<array<int, 2>> getCandidates(const array<int, 2>& coords,
+                                    const array<int, 2>& distance) {
   return {
       {coords[0] + distance[0], coords[1] + distance[1]},
       {coords[0] - distance[0], coords[1] + distance[1]},
@@ -163,16 +158,16 @@ vector<array<int, 2>> getCandidates(const array<int, 2> &coords,
   };
 }
 
-array<int, 2> triangulate(const unordered_map<int, const array<int, 2>> &coords,
-                          const unordered_map<int, array<int, 2>> &distances) {
+array<int, 2> triangulate(const unordered_map<int, const array<int, 2>>& coords,
+                          const unordered_map<int, array<int, 2>>& distances) {
   vector<vector<array<int, 2>>> candidates;
-  for (const auto &[k, v] : coords) {
+  for (const auto& [k, v] : coords) {
     candidates.push_back(getCandidates(v, distances.at(k)));
   }
 
-  for (const auto &c : candidates[0]) {
+  for (const auto& c : candidates[0]) {
     bool found = std::ranges::all_of(
-        candidates | views::drop(1), [&c](const auto &other) {
+        candidates | views::drop(1), [&c](const auto& other) {
           return std::ranges::find(other, c) != other.end();
         });
 
@@ -184,14 +179,14 @@ array<int, 2> triangulate(const unordered_map<int, const array<int, 2>> &coords,
   throw runtime_error("No candidate could be found");
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
   ifstream inf;
   aoc::getInput(argc, argv, inf);
   vector<string> lines{aoc::readLines(inf)};
   Graph graph{createGraph(lines)};
 
   unordered_map<int, array<int, 2>> distances;
-  for (const auto &[k, v] : kCoords) {
+  for (const auto& [k, v] : kCoords) {
     distances[k] = bfs(graph, k, kTarget);
   }
 
