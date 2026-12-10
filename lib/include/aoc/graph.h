@@ -47,6 +47,26 @@ struct Position {
   int i;
   int j;
 
+  constexpr Position operator+(const Position& p) const {
+    return {i + p.i, j + p.j};
+  }
+
+  constexpr Position operator-(const Position& p) const {
+    return {i - p.i, j - p.j};
+  }
+
+  constexpr Position& operator+=(const Position& p) {
+    i += p.i;
+    j += p.j;
+    return *this;
+  }
+
+  constexpr Position& operator-=(const Position& p) {
+    i -= p.i;
+    j -= p.j;
+    return *this;
+  }
+
   constexpr Position operator+(const Direction& d) const {
     return {i + d.i, j + d.j};
   }
