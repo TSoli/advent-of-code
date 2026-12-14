@@ -1,0 +1,254 @@
+#include <aoc/graph.h>
+#include <aoc/io.h>
+
+#include <iostream>
+#include <queue>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+using ll = long long;
+using Graph = vector<string>;
+using GraphMap = unordered_map<char, Graph>;
+
+enum class Direction { kLeft, kUp, kRight, kDown };
+
+struct Port {
+  ll idx;
+  Direction side;
+
+  bool operator==(const Port&) const = default;
+};
+
+struct Block {
+  vector<Port> ports;
+  vector<vector<ll>> costs;
+};
+
+struct Node {
+  int i, j, p;
+
+  bool operator==(const Node&) const = default;
+};
+
+struct NodeHash {
+  size_t operator()(const Node& n) const {
+    return (static_cast<size_t>(n.i) << 40) ^ (static_cast<size_t>(n.j) << 20) ^
+           static_cast<size_t>(n.p);
+  }
+};
+
+struct State {
+  ll cost;
+  Node node;
+  bool operator>(const State& o) const { return cost > o.cost; }
+};
+
+using BlockMap = unordered_map<char, Block>;
+using MinPq = priority_queue<State, vector<State>, greater<State>>;
+
+void getGraphMaps(const vector<string>& lines, GraphMap& base,
+                  GraphMap& recursive) {
+  int i{0};
+  do {
+    char label{lines[i++][6]};
+    while (lines[++i] != "") {
+      recursive[label].push_back(lines[i]);
+    }
+    while (++i < lines.size() && lines[i] != "") {
+      base[label].push_back(lines[i]);
+    }
+    i += 2;
+  } while (i < lines.size());
+}
+
+vector<Port> findPorts(const Graph& graph, const BlockMap& blockMap,
+                       const int level) {
+  vector<Port> nextPorts;
+  for (int i{0}; i < 4; ++i) {
+    Direction dir{i};
+    if (dir == Direction::kLeft || dir == Direction::kRight) {
+      int i{0};
+      int j{
+          static_cast<int>(dir == Direction::kLeft ? 0 : graph[0].size() - 1)};
+      while (i < graph.size()) {
+        auto tile{graph[i][j]};
+        auto block{blockMap.at(tile)};
+        for (const auto& port : block.ports) {
+          if (port.side == dir) {
+            nextPorts.push_back(
+                {static_cast<ll>(pow(graph.size(), level - 1)) * i + port.idx,
+                 dir});
+          }
+        }
+        ++i;
+      }
+    } else {
+      int i{static_cast<int>(dir == Direction::kUp ? 0 : graph[0].size() - 1)};
+      int j{0};
+      while (j < graph[i].size()) {
+        auto tile{graph[i][j]};
+        auto block{blockMap.at(tile)};
+        for (const auto& port : block.ports) {
+          if (port.side == dir) {
+            nextPorts.push_back(
+                {static_cast<ll>(pow(graph[i].size(), level - 1)) * j +
+                     port.idx,
+                 dir});
+          }
+        }
+        ++j;
+      }
+    }
+  }
+
+  return nextPorts;
+}
+
+Direction oppositeDirection(const Direction& dir) {
+  return static_cast<Direction>((static_cast<int>(dir) + 2) % 4);
+}
+
+vector<int> getAlignedPorts(const Block& startBlock, const int p,
+                            const Block& endBlock) {
+  vector<int> ports;
+  for (int i{0}; i < startBlock.costs[p].size(); ++i) {
+    auto cost{startBlock.costs[p][i]};
+    if (cost < 0) continue;
+
+    auto port{startBlock.ports[i]};
+    const auto side{port.side};
+    const auto idx{port.idx};
+
+    for (int j{0}; j < endBlock.ports.size(); ++j) {
+      const auto endPort{endBlock.ports[j]};
+      const auto endSide{endPort.side};
+      const auto endIdx{endPort.idx};
+      if (side == oppositeDirection(endSide) && idx == endIdx)
+        ports.push_back(j);
+    }
+  }
+
+  return ports;
+}
+
+int getEdgePort(const Graph& graph, const aoc::Position pos, const Block& block,
+                const int p, const vector<Port>& ports) {
+  const auto startPort{block.ports[p]};
+  if ((pos.i == 0 && startPort.side == Direction::kUp) ||
+      (pos.i == graph.size() - 1 && startPort.side == Direction::kDown) ||
+      (pos.j == 0 && startPort.side == Direction::kLeft) ||
+      (pos.j == graph[pos.i].size() - 1 &&
+       startPort.side == Direction::kRight)) {
+    for (int i{0}; i < ports.size(); ++i) {
+      if (ports[i] == startPort) return i;
+    }
+  }
+
+  return -1;
+}
+
+vector<vector<ll>> dijkstra(const Graph& graph, const vector<Port>& ports,
+                            const BlockMap& blockMap, const int level) {
+  vector<vector<ll>> costs(ports.size(), vector<ll>(ports.size(), -1));
+  for (int p{0}; p < ports.size(); ++p) {
+    const auto port{ports[p]};
+    int i, j;
+    ll idx;
+    if (port.side == Direction::kUp || port.side == Direction::kDown) {
+      i = port.side == Direction::kUp ? 0 : graph.size() - 1;
+      ll divisor{static_cast<ll>(pow(graph[i].size(), level - 1))};
+      j = port.idx / divisor;
+      idx = port.idx % divisor;
+    } else {
+      ll divisor{static_cast<ll>(pow(graph.size(), level - 1))};
+      i = port.idx / divisor;
+      idx = port.idx % divisor;
+      j = port.side == Direction::kLeft ? 0 : graph[i].size() - 1;
+    }
+
+    unordered_set<Node, NodeHash> visited;
+    MinPq pq;
+    pq.push({0, {i, j, p}});
+
+    while (!pq.empty()) {
+      auto state{pq.top()};
+      pq.pop();
+
+      if (visited.contains(state.node)) continue;
+
+      const auto node{state.node};
+
+      const aoc::Position startPos{node.i, node.j};
+      const auto currP{node.p};
+      visited.insert(node);
+
+      const auto startTile{graph[startPos.i][startPos.j]};
+      const auto startBlock{blockMap.at(startTile)};
+
+      int portIdx{getEdgePort(graph, startPos, startBlock, currP, ports)};
+      if (portIdx >= 0 && p != currP && costs[p][portIdx] == -1) {
+        costs[p][portIdx] = state.cost;
+      }
+
+      for (int i{0}; i < 4; ++i) {
+        const auto dir{aoc::kDirections4[i]};
+        const auto side{static_cast<Direction>(i)};
+        auto pos{startPos + dir};
+
+        if (!aoc::inBounds(graph, pos)) {
+          for (int e{0}; e < startBlock.ports.size(); ++e) {
+            Port endPort{startBlock.ports[e]};
+            ll cost{startBlock.costs[currP][e]};
+            if (cost > 0 && endPort.side == static_cast<Direction>(i))
+              pq.push({startPos.i, startPos.j, e});
+          }
+          continue;
+        }
+
+        const auto endTile{graph[pos.i][pos.j]};
+        const auto endBlock{blockMap.at(endTile)};
+        auto aligned{getAlignedPorts(startBlock, currP, endBlock)};
+
+        for (const auto endP : aligned) {
+          auto cost{state.cost + startBlock.costs[currP][endP] + 1};
+          Node endNode{pos.i, pos.j, endP};
+          pq.push({cost, endNode});
+        }
+      }
+    }
+  }
+
+  return costs;
+}
+
+BlockMap initBlockMap() {
+  BlockMap blockMap;
+  vector<Port> ports;
+  vector<vector<ll>> costs(4, vector<ll>(4, 0));
+
+  for (int i{0}; i < 4; ++i) {
+    ports.push_back({0, static_cast<Direction>(i)});
+  }
+
+  blockMap['.'] = Block(ports, costs);
+  blockMap['#'] = Block({}, {});
+  return blockMap;
+}
+
+int main(int argc, char* argv[]) {
+  ifstream inf;
+  aoc::getInput(argc, argv, inf);
+  vector<string> lines{aoc::readLines(inf)};
+  GraphMap base, recursive;
+  getGraphMaps(lines, base, recursive);
+  auto blockMap{initBlockMap()};
+
+  for (const auto& [r, graph] : base) {
+    auto ports{findPorts(graph, blockMap, 1)};
+  }
+
+  cout << "Answer: " << "" << endl;
+  return 0;
+}
